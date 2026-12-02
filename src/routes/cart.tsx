@@ -1,16 +1,35 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Minus, Plus, Trash2, ShoppingBag, ArrowRight } from "lucide-react";
 import PageShell from "@/components/layout/PageShell";
+import { useState } from "react";
 import { useCart } from "@/context/CartContext";
+import { useAuth } from "@/context/AuthContext";
+import { setBuyerEmail } from "@/lib/shopify/cart";
 
 export const Route = createFileRoute("/cart")({
   component: CartPage,
 });
 
 function CartPage() {
-  const { items, setQty, remove, subtotal, count, clear } = useCart();
-  const shipping = items.length === 0 || subtotal >= 499 ? 0 : 49;
-  const total = subtotal + shipping;
+  const { items, setQty, remove, subtotal, count, clear, checkoutUrl, cartId, busy, loading } = useCart();
+  const { customer } = useAuth();
+  const [redirecting, setRedirecting] = useState(false);
+
+  // Shopify's hosted checkout collects the address, works out shipping/taxes,
+  // takes payment (UPI, cards, COD…) and creates the order in your admin.
+  const goToCheckout = async () => {
+    if (!checkoutUrl) return;
+    setRedirecting(true);
+    let url = checkoutUrl;
+    if (cartId && customer?.email) {
+      try {
+        url = (await setBuyerEmail(cartId, customer.email)).checkoutUrl;
+      } catch {
+        /* not critical — continue to checkout */
+      }
+    }
+    window.location.href = url;
+  };
 
   return (
     <PageShell>
@@ -18,10 +37,10 @@ function CartPage() {
         <div className="mx-auto max-w-6xl">
           <p className="text-[11px] uppercase tracking-[0.3em] text-gold font-semibold">Your Cart</p>
           <h1 className="mt-3 font-display text-4xl lg:text-5xl text-olive">
-            {count === 0 ? "Empty for now" : `${count} item${count === 1 ? "" : "s"}`}
+            {loading ? "Loading…" : count === 0 ? "Empty for now" : `${count} item${count === 1 ? "" : "s"}`}
           </h1>
 
-          {items.length === 0 ? (
+          {loading ? null : items.length === 0 ? (
             <div className="mt-16 bg-white rounded-[32px] p-12 text-center border border-wheat/60">
               <div className="mx-auto h-24 w-24 rounded-full bg-wheat/40 flex items-center justify-center text-olive">
                 <ShoppingBag size={36} strokeWidth={1.4} />
@@ -36,7 +55,7 @@ function CartPage() {
             <div className="mt-10 grid gap-10 lg:grid-cols-[1.5fr_1fr]">
               <div className="space-y-4">
                 {items.map((it) => (
-                  <article key={`${it.id}-${it.weight}`} className="bg-white rounded-3xl p-5 border border-wheat/60 flex gap-5 items-center">
+                  <article key={it.lineId} className="bg-white rounded-3xl p-5 border border-wheat/60 flex gap-5 items-center">
                     <img src={it.image} alt={it.name} className="h-24 w-24 rounded-2xl object-cover" />
                     <div className="flex-1 min-w-0">
                       <h3 className="font-display text-xl text-olive truncate">{it.name}</h3>
@@ -44,11 +63,12 @@ function CartPage() {
                       <p className="mt-1 font-semibold text-olive">₹{it.price}</p>
                     </div>
                     <div className="inline-flex items-center border border-wheat rounded-full overflow-hidden">
-                      <button aria-label="Decrease" onClick={() => setQty(it.id, it.weight, it.qty - 1)} className="h-9 w-9 inline-flex items-center justify-center hover:bg-cream"><Minus size={13} /></button>
+                      <button aria-label="Decrease" disabled={busy} onClick={() => setQty(it.id, it.weight, it.qty - 1)} className="h-9 w-9 inline-flex items-center justify-center hover:bg-cream"><Minus size={13} /></button>
                       <span className="w-8 text-center text-sm">{it.qty}</span>
-                      <button aria-label="Increase" onClick={() => setQty(it.id, it.weight, it.qty + 1)} className="h-9 w-9 inline-flex items-center justify-center hover:bg-cream"><Plus size={13} /></button>
+                      <button aria-label="Increase" disabled={busy} onClick={() => setQty(it.id, it.weight, it.qty + 1)} className="h-9 w-9 inline-flex items-center justify-center hover:bg-cream"><Plus size={13} /></button>
                     </div>
                     <button
+                      disabled={busy}
                       onClick={() => remove(it.id, it.weight)}
                       aria-label={`Remove ${it.name}`}
                       className="h-9 w-9 inline-flex items-center justify-center rounded-full text-ink/50 hover:text-red-500 hover:bg-red-50"
@@ -68,18 +88,20 @@ function CartPage() {
                 <h2 className="font-display text-2xl text-olive">Order summary</h2>
                 <ul className="mt-6 space-y-3 text-sm">
                   <li className="flex justify-between"><span className="text-ink/70">Subtotal</span><span className="font-semibold">₹{subtotal}</span></li>
-                  <li className="flex justify-between"><span className="text-ink/70">Shipping</span><span className="font-semibold">{shipping === 0 ? "Free" : `₹${shipping}`}</span></li>
-                  {shipping > 0 && (
-                    <li className="text-xs text-gold">Add ₹{499 - subtotal} more for free shipping</li>
-                  )}
+                  <li className="flex justify-between"><span className="text-ink/70">Shipping</span><span className="text-ink/60">Calculated at checkout</span></li>
                 </ul>
                 <div className="mt-6 pt-5 border-t border-wheat flex justify-between items-baseline">
-                  <span className="text-sm uppercase tracking-[0.18em] text-ink/60">Total</span>
-                  <span className="font-display text-3xl text-olive">₹{total}</span>
+                  <span className="text-sm uppercase tracking-[0.18em] text-ink/60">Subtotal</span>
+                  <span className="font-display text-3xl text-olive">₹{subtotal}</span>
                 </div>
-                <Link to="/contact" className="mt-7 w-full inline-flex items-center justify-center gap-2 rounded-full bg-olive text-cream py-4 text-xs font-semibold uppercase tracking-[0.18em] hover:bg-olive/90 transition-colors">
-                  Checkout <ArrowRight size={14} />
-                </Link>
+                <button
+                  type="button"
+                  onClick={goToCheckout}
+                  disabled={!checkoutUrl || busy || redirecting}
+                  className="mt-7 w-full inline-flex items-center justify-center gap-2 rounded-full bg-olive text-cream py-4 text-xs font-semibold uppercase tracking-[0.18em] hover:bg-olive/90 transition-colors disabled:opacity-60"
+                >
+                  {redirecting ? "Opening checkout…" : "Checkout"} <ArrowRight size={14} />
+                </button>
                 <p className="mt-4 text-[11px] text-ink/50 text-center">Secure checkout · COD available across India</p>
               </aside>
             </div>

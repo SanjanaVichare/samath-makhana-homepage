@@ -1,7 +1,8 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ShoppingBag, Menu, X } from "lucide-react";
+import { ShoppingBag, Menu, X, User } from "lucide-react";
 import { useCart } from "@/context/CartContext";
+import { useAuth } from "@/context/AuthContext";
 import logo from "@/assets/logo_new.png";
 
 const LINKS = [
@@ -25,6 +26,8 @@ export default function Navbar({
   const [open, setOpen] = useState(false);
 
   const { count } = useCart();
+  const { status, customer } = useAuth();
+  const loggedIn = status === "authenticated";
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 60);
@@ -99,21 +102,33 @@ export default function Navbar({
         {/* Right Side */}
         <div className="flex items-center gap-4">
 
-          {/* Login */}
-          <Link
-            to="/login"
-            className="hidden md:inline-flex items-center px-5 py-2.5 rounded-full border border-[#122300] text-[#122300] text-xs font-semibold uppercase tracking-[0.15em] hover:bg-[#122300] hover:text-cream transition-all duration-200"
-          >
-            Login
-          </Link>
+          {loggedIn ? (
+            <Link
+              to="/account"
+              className="hidden md:inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[#122300] text-[#122300] text-xs font-semibold uppercase tracking-[0.15em] hover:bg-[#122300] hover:text-cream transition-all duration-200"
+            >
+              <User size={14} />
+              {customer?.firstName || "Account"}
+            </Link>
+          ) : (
+            <>
+              {/* Login */}
+              <Link
+                to="/login"
+                className="hidden md:inline-flex items-center px-5 py-2.5 rounded-full border border-[#122300] text-[#122300] text-xs font-semibold uppercase tracking-[0.15em] hover:bg-[#122300] hover:text-cream transition-all duration-200"
+              >
+                Login
+              </Link>
 
-          {/* Sign Up */}
-          <Link
-            to="/signup"
-            className="hidden md:inline-flex items-center px-5 py-2.5 rounded-full bg-[#122300] text-cream text-xs font-semibold uppercase tracking-[0.15em] hover:bg-[#122300]/90 transition-all duration-200"
-          >
-            Sign Up
-          </Link>
+              {/* Sign Up */}
+              <Link
+                to="/signup"
+                className="hidden md:inline-flex items-center px-5 py-2.5 rounded-full bg-[#122300] text-cream text-xs font-semibold uppercase tracking-[0.15em] hover:bg-[#122300]/90 transition-all duration-200"
+              >
+                Sign Up
+              </Link>
+            </>
+          )}
 
           {/* Cart */}
           <Link
@@ -159,6 +174,23 @@ export default function Navbar({
                 {l.label}
               </Link>
             ))}
+
+            <div className="md:hidden pt-4 mt-2 border-t border-wheat flex flex-col gap-4">
+              {loggedIn ? (
+                <Link to="/account" className="text-sm font-semibold uppercase tracking-[0.2em] text-[#122300]">
+                  My Account
+                </Link>
+              ) : (
+                <>
+                  <Link to="/login" className="text-sm font-semibold uppercase tracking-[0.2em] text-[#122300]">
+                    Login
+                  </Link>
+                  <Link to="/signup" className="text-sm font-semibold uppercase tracking-[0.2em] text-[#122300]">
+                    Sign Up
+                  </Link>
+                </>
+              )}
+            </div>
           </nav>
         </div>
       )}

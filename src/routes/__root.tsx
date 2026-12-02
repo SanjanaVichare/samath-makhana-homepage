@@ -11,6 +11,8 @@ import {
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, type ReactNode } from "react";
 import { CartProvider } from "../context/CartContext";
+import { AuthProvider } from "../context/AuthContext";
+import { Toaster } from "sonner";
 import Chatbot from "@/components/Chatbot";
 
 import appCss from "../styles.css?url";
@@ -147,10 +149,13 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <CartProvider>
-        <RouteTransitions />
-        <Chatbot />
-      </CartProvider>
+      <AuthProvider>
+        <CartProvider>
+          <RouteTransitions />
+          <Chatbot />
+          <Toaster position="top-center" richColors />
+        </CartProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

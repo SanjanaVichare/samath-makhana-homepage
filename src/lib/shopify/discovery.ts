@@ -44,6 +44,10 @@ export async function getAuthDiscovery(): Promise<ShopifyAuthDiscovery> {
 
             return response.json();
         });
+        // Don't cache a failure forever — allow a retry on the next call.
+        authDiscoveryPromise.catch(() => {
+            authDiscoveryPromise = null;
+        });
     }
 
     return authDiscoveryPromise;
@@ -61,6 +65,9 @@ export async function getCustomerApiDiscovery(): Promise<ShopifyCustomerApiDisco
             }
 
             return response.json();
+        });
+        customerApiDiscoveryPromise.catch(() => {
+            customerApiDiscoveryPromise = null;
         });
     }
 

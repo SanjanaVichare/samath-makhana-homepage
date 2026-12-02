@@ -5,6 +5,7 @@ import { Star, Minus, Plus, ShoppingCart, Zap, ChevronRight } from "lucide-react
 import PageShell from "@/components/layout/PageShell";
 import { getProduct, getProductDetails, PRODUCTS, type Product } from "@/data/products";
 import { useCart } from "@/context/CartContext";
+import { useLiveSizes } from "@/hooks/useLiveSizes";
 
 const RECENT_KEY = "PRAM_recent_v1";
 
@@ -23,7 +24,9 @@ function ProductPage() {
   const [qty, setQty] = useState(1);
   const [activeImg, setActiveImg] = useState(0);
   const [recent, setRecent] = useState<string[]>([]);
-  const { add } = useCart();
+  const { add, busy } = useCart();
+  const sizes = useLiveSizes(product);
+  const live = sizes.find((s) => s.weight === size.weight) ?? sizes[0];
   const navigate = useNavigate();
   const details = getProductDetails(product.id);
 
@@ -49,12 +52,11 @@ function ProductPage() {
   const related = PRODUCTS.filter((p) => p.id !== product.id && p.category === product.category).slice(0, 4);
   const recentProducts = recent.map(getProduct).filter(Boolean).slice(0, 4);
 
-  const addToCart = () => {
+  const addToCart = () =>
     add(
-      { id: product.id, name: product.name, price: size.price, image: product.images[0], weight: size.weight },
+      { id: product.id, name: product.name, price: live.price, image: product.images[0], weight: size.weight },
       qty,
     );
-  };
 
   return (
     <PageShell>
@@ -116,16 +118,23 @@ function ProductPage() {
             <p className="mt-5 text-ink/75 leading-relaxed">{product.description}</p>
 
             <div className="mt-6 flex items-baseline gap-3">
-              <span className="font-display text-4xl text-olive">₹{size.price}</span>
-              <span className="text-sm text-ink/50 line-through">₹{Math.round(size.price * 1.2)}</span>
-              <span className="text-xs text-gold font-semibold">Save 20%</span>
+              <span className="font-display text-4xl text-olive">₹{live.price}</span>
+              {live.compareAtPrice && (
+                <>
+                  <span className="text-sm text-ink/50 line-through">₹{live.compareAtPrice}</span>
+                  <span className="text-xs text-gold font-semibold">
+                    Save {Math.round((1 - live.price / live.compareAtPrice) * 100)}%
+                  </span>
+                </>
+              )}
+              {!live.available && <span className="text-xs text-red-600 font-semibold">Out of stock</span>}
             </div>
             <p className="text-xs uppercase tracking-[0.2em] text-ink/50 mt-1">Free shipping over ₹499</p>
 
             <div className="mt-6">
               <p className="text-[11px] uppercase tracking-[0.2em] text-ink/60">Size</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                {product.sizes.map((s) => (
+                {sizes.map((s) => (
                   <button
                     key={s.weight}
                     onClick={() => setSize(s)}
@@ -160,17 +169,19 @@ function ProductPage() {
               <button
                 type="button"
                 onClick={addToCart}
-                className="inline-flex items-center gap-2 bg-olive text-cream rounded-full px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] hover:bg-ink transition-colors"
+                disabled={busy || !live.available}
+                className="disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2 bg-olive text-cream rounded-full px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] hover:bg-ink transition-colors"
               >
                 <ShoppingCart className="h-4 w-4" /> Add to Cart
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  addToCart();
+                onClick={async () => {
+                  await addToCart();
                   navigate({ to: "/cart" });
                 }}
-                className="inline-flex items-center gap-2 bg-gold text-ink rounded-full px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] hover:bg-ink hover:text-cream transition-colors"
+                disabled={busy || !live.available}
+                className="disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2 bg-gold text-ink rounded-full px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] hover:bg-ink hover:text-cream transition-colors"
               >
                 <Zap className="h-4 w-4" /> Buy Now
               </button>

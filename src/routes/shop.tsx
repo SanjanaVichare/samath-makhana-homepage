@@ -4,6 +4,7 @@ import { Search, Heart, Eye, Star, ShoppingBag, SlidersHorizontal } from "lucide
 import PageShell from "@/components/layout/PageShell";
 import { PRODUCTS, type Product } from "@/data/products";
 import { useCart } from "@/context/CartContext";
+import { useLiveSizes } from "@/hooks/useLiveSizes";
 import productBg from "@/assets/bg-doodle.png";
 import peri from "@/assets/periperi.png";
 import cheese from "@/assets/chezzy.png";
@@ -160,9 +161,9 @@ function ShopPage() {
                     wished={!!wish[p.id]}
                     onWish={() => setWish((w) => ({ ...w, [p.id]: !w[p.id] }))}
                     onQuick={() => setQuick(p)}
-                    onAdd={() => add({
-                      id: p.id, name: p.name, price: p.sizes[0].price,
-                      image: p.images[0], weight: p.sizes[0].weight,
+                    onAdd={(size) => add({
+                      id: p.id, name: p.name, price: size.price,
+                      image: p.images[0], weight: size.weight,
                     })}
                   />
                 ))}
@@ -195,10 +196,12 @@ function ProductCard({
   wished: boolean;
   onWish: () => void;
   onQuick: () => void;
-  onAdd: () => void;
+  onAdd: (size: { weight: string; price: number }) => void;
 }) {
 
-  const [selectedSize, setSelectedSize] = useState(product.sizes[0]);
+  const sizes = useLiveSizes(product);
+  const [selectedWeight, setSelectedWeight] = useState(product.sizes[0].weight);
+  const selectedSize = sizes.find((s) => s.weight === selectedWeight) ?? sizes[0];
 
   const packetImage = PRODUCT_PACKET_IMAGES[product.id] || product.images[0];
 
@@ -349,10 +352,12 @@ function ProductCard({
           </p>
 
           <div className="flex flex-wrap gap-2">
-            {product.sizes.map((size) => (
+            {sizes.map((size) => (
               <button
                 key={size.weight}
-                onMouseEnter={() => setSelectedSize(size)}
+                type="button"
+                onMouseEnter={() => setSelectedWeight(size.weight)}
+                onClick={() => setSelectedWeight(size.weight)}
                 className={`
           px-3
           py-1.5
@@ -392,8 +397,9 @@ function ProductCard({
           </button>
 
           <button
-            onClick={onAdd}
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-olive text-cream py-2.5 text-[11px] font-semibold uppercase tracking-[0.15em] hover:bg-olive/90 transition-colors"
+            onClick={() => onAdd(selectedSize)}
+            disabled={!selectedSize.available}
+            className="disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 rounded-full bg-olive text-cream py-2.5 text-[11px] font-semibold uppercase tracking-[0.15em] hover:bg-olive/90 transition-colors"
           >
             <ShoppingBag size={14} /> Add
           </button>
@@ -405,6 +411,7 @@ function ProductCard({
 
 function QuickView({ product, onClose }: { product: Product; onClose: () => void }) {
   const { add } = useCart();
+  const first = useLiveSizes(product)[0];
   return (
     <div
       role="dialog"
@@ -422,11 +429,11 @@ function QuickView({ product, onClose }: { product: Product; onClose: () => void
           <p className="text-[11px] uppercase tracking-[0.2em] text-gold font-semibold">{product.category}</p>
           <h3 className="mt-2 font-display text-3xl text-olive">{product.name}</h3>
           <p className="mt-3 text-sm text-ink/70">{product.description}</p>
-          <p className="mt-5 font-display text-3xl text-olive">₹{product.sizes[0].price}</p>
+          <p className="mt-5 font-display text-3xl text-olive">₹{first.price} <span className="text-sm text-ink/50">/ {first.weight}</span></p>
           <div className="mt-6 flex gap-3">
             <button
               onClick={() => {
-                add({ id: product.id, name: product.name, price: product.sizes[0].price, image: product.images[0], weight: product.sizes[0].weight });
+                add({ id: product.id, name: product.name, price: first.price, image: product.images[0], weight: first.weight });
                 onClose();
               }}
               className="flex-1 rounded-full bg-olive text-cream py-3 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-olive/90"
