@@ -1,7 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Minus, Plus, Trash2, ShoppingBag, ArrowRight } from "lucide-react";
+import { useState } from "react";
+import { Minus, Plus, Trash2, ShoppingBag, ArrowRight, Loader2 } from "lucide-react";
 import PageShell from "@/components/layout/PageShell";
 import { useCart } from "@/context/CartContext";
+import { startCheckout } from "@/lib/shopify/checkout";
 
 export const Route = createFileRoute("/cart")({
   component: CartPage,
@@ -11,6 +13,21 @@ function CartPage() {
   const { items, setQty, remove, subtotal, count, clear } = useCart();
   const shipping = items.length === 0 || subtotal >= 499 ? 0 : 49;
   const total = subtotal + shipping;
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
+  const handleCheckout = async () => {
+    setCheckingOut(true);
+    setCheckoutError(null);
+    try {
+      await startCheckout(items.map(({ id, weight, qty }) => ({ id, weight, qty })));
+    } catch (error) {
+      setCheckoutError(
+        error instanceof Error ? error.message : "Could not start checkout. Please try again.",
+      );
+      setCheckingOut(false);
+    }
+  };
 
   return (
     <PageShell>
@@ -77,9 +94,27 @@ function CartPage() {
                   <span className="text-sm uppercase tracking-[0.18em] text-ink/60">Total</span>
                   <span className="font-display text-3xl text-olive">₹{total}</span>
                 </div>
-                <Link to="/contact" className="mt-7 w-full inline-flex items-center justify-center gap-2 rounded-full bg-olive text-cream py-4 text-xs font-semibold uppercase tracking-[0.18em] hover:bg-olive/90 transition-colors">
-                  Checkout <ArrowRight size={14} />
-                </Link>
+                <button
+                  type="button"
+                  onClick={handleCheckout}
+                  disabled={checkingOut}
+                  className="mt-7 w-full inline-flex items-center justify-center gap-2 rounded-full bg-olive text-cream py-4 text-xs font-semibold uppercase tracking-[0.18em] hover:bg-olive/90 transition-colors disabled:opacity-60 disabled:cursor-wait"
+                >
+                  {checkingOut ? (
+                    <>
+                      Redirecting to secure checkout <Loader2 size={14} className="animate-spin" />
+                    </>
+                  ) : (
+                    <>
+                      Checkout <ArrowRight size={14} />
+                    </>
+                  )}
+                </button>
+                {checkoutError && (
+                  <p role="alert" className="mt-3 text-xs text-red-600 text-center">
+                    {checkoutError}
+                  </p>
+                )}
                 <p className="mt-4 text-[11px] text-ink/50 text-center">Secure checkout · COD available across India</p>
               </aside>
             </div>

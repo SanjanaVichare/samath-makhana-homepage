@@ -18,7 +18,18 @@ import bowlplain from "@/assets/bowl-salt-pepper.png"; // add this asset
 import bowlcookies from "@/assets/bowl-cookies.png";
 import bowlcookiesf from "@/assets/bowl-cookies-sugar-free.png";
 
-export type ProductSize = { weight: string; price: number; image: string };
+export type ProductSize = {
+  weight: string;
+  /** Display price only. The amount actually charged always comes from Shopify at checkout. */
+  price: number;
+  image: string;
+  /**
+   * Optional Shopify variant ID, e.g. "gid://shopify/ProductVariant/1234567890".
+   * If left out, checkout looks up the Shopify product whose handle matches this
+   * product's `id` and picks the variant whose name matches `weight` (e.g. "50g").
+   */
+  shopifyVariantId?: string;
+};
 export type Product = {
   id: string;
   name: string;

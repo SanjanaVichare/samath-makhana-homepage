@@ -11,6 +11,8 @@ import {
   BadgeCheck,
 } from "lucide-react";
 import { useState } from "react";
+import Turnstile, { turnstileEnabled } from "@/components/Turnstile";
+import { submitForm } from "@/lib/forms";
 
 const TRUST = [
   { Icon: BadgeCheck, label: "FSSAI Certified" },
@@ -22,14 +24,39 @@ const TRUST = [
 
 export default function Footer() {
   const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "ok" | "err">("idle");
+  const [status, setStatus] = useState<"idle" | "ok" | "err" | "sending">("idle");
+  const [errorMsg, setErrorMsg] = useState("Please enter a valid email.");
+  const [turnstileToken, setTurnstileToken] = useState<string | undefined>();
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  const [honeypot, setHoneypot] = useState("");
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (status === "sending") return;
 
     const ok = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
 
-    if (!ok) return setStatus("err");
+    if (!ok) {
+      setErrorMsg("Please enter a valid email.");
+      return setStatus("err");
+    }
+
+    if (turnstileEnabled && !turnstileToken) {
+      setErrorMsg("Please complete the bot check.");
+      return setStatus("err");
+    }
+
+    setStatus("sending");
+    const result = await submitForm(
+      { type: "newsletter", email },
+      { turnstileToken, website: honeypot },
+    );
+    setTurnstileReset((n) => n + 1);
+
+    if (!result.ok) {
+      setErrorMsg(result.fieldErrors?.email ?? result.error);
+      return setStatus("err");
+    }
 
     setStatus("ok");
     setEmail("");
@@ -469,9 +496,21 @@ export default function Footer() {
               />
 
               <input
+                type="text"
+                name="website"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                value={honeypot}
+                onChange={(e) => setHoneypot(e.target.value)}
+                className="hidden"
+              />
+
+              <input
                 id="footer-email"
                 type="email"
                 required
+                maxLength={254}
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
@@ -497,7 +536,9 @@ export default function Footer() {
 
             <button
               type="submit"
+              disabled={status === "sending"}
               className="
+                disabled:opacity-60
                 px-4
                 py-2
                 rounded-full
@@ -522,9 +563,14 @@ export default function Footer() {
             </p>
           )}
 
+          {/* Bot check only loads once someone starts typing, so it doesn't slow down every page */}
+          {email.length > 0 && (
+            <Turnstile onToken={setTurnstileToken} resetKey={turnstileReset} theme="dark" />
+          )}
+
           {status === "err" && (
-            <p className="mt-3 text-xs text-[#F7F4D5]">
-              Please enter a valid email.
+            <p role="alert" className="mt-3 text-xs text-[#F7F4D5]">
+              {errorMsg}
             </p>
           )}
 

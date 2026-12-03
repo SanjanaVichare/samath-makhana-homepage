@@ -39,12 +39,6 @@ function AuthCallbackPage() {
       const errorDescription =
         params.get("error_description");
 
-      console.log("Shopify callback:", {
-        hasCode: Boolean(code),
-        hasState: Boolean(state),
-        error,
-        errorDescription,
-      });
 
       // --------------------------------
       // Shopify returned an error
@@ -154,9 +148,6 @@ function AuthCallbackPage() {
       const redirectUri =
         getRedirectUri();
 
-      console.log(
-        "Exchanging Shopify authorization code...",
-      );
 
       // --------------------------------
       // Exchange authorization code
@@ -197,17 +188,6 @@ function AuthCallbackPage() {
       const tokenData =
         await tokenResponse.json();
 
-      console.log(
-        "Shopify token response:",
-        {
-          ok: tokenResponse.ok,
-
-          hasAccessToken:
-            Boolean(
-              tokenData.access_token,
-            ),
-        },
-      );
 
       // --------------------------------
       // Handle failed token exchange
@@ -216,7 +196,7 @@ function AuthCallbackPage() {
       if (!tokenResponse.ok) {
         console.error(
           "Shopify token exchange failed:",
-          tokenData,
+          tokenData?.error ?? tokenResponse.status,
         );
 
         throw new Error(
@@ -254,9 +234,6 @@ function AuthCallbackPage() {
         "shopify_code_verifier",
       );
 
-      console.log(
-        "Shopify login successful!",
-      );
 
       // --------------------------------
       // Return to original page

@@ -1,5 +1,5 @@
 import SHOPIFY_CONFIG from "./config";
-import { getAccessToken } from "./session";
+import { clearSession, getAccessToken } from "./session";
 import type { ShopifyCustomer, ShopifyCustomerAddress, ShopifyOrder } from "./types";
 
 export class NotAuthenticatedError extends Error {}
@@ -31,6 +31,7 @@ export async function shopifyCustomerQuery<T = any>(
   const data = await response.json().catch(() => null);
 
   if (response.status === 401) {
+    clearSession();
     throw new NotAuthenticatedError("Customer session expired");
   }
 

@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import Turnstile, { turnstileEnabled } from "@/components/Turnstile";
+import { submitForm } from "@/lib/forms";
 import {
   Mail,
   Phone,
@@ -85,10 +87,16 @@ function ContactPage() {
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | undefined>();
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  const [honeypot, setHoneypot] = useState("");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (sending) return;
 
     const next: Record<string, string> = {};
 
@@ -105,19 +113,37 @@ function ContactPage() {
     }
 
     setErrors(next);
+    setSendError(null);
 
-    if (Object.keys(next).length === 0) {
-      setSent(true);
+    if (Object.keys(next).length > 0) return;
 
-      setForm({
-        name: "",
-        email: "",
-        subject: "",
-        message: "",
-      });
-
-      setTimeout(() => setSent(false), 6000);
+    if (turnstileEnabled && !turnstileToken) {
+      setSendError("Please complete the bot check below.");
+      return;
     }
+
+    setSending(true);
+    const result = await submitForm(
+      { type: "contact", ...form },
+      { turnstileToken, website: honeypot },
+    );
+    setSending(false);
+    setTurnstileReset((n) => n + 1);
+
+    if (!result.ok) {
+      setErrors(result.fieldErrors ?? {});
+      setSendError(result.error);
+      return;
+    }
+
+    setSent(true);
+    setForm({
+      name: "",
+      email: "",
+      subject: "",
+      message: "",
+    });
+    setTimeout(() => setSent(false), 6000);
   };
 
   return (
@@ -259,6 +285,7 @@ function ContactPage() {
                 <textarea
                   id="message"
                   rows={5}
+                  maxLength={5000}
                   value={form.message}
                   onChange={(e) =>
                     setForm({
@@ -279,11 +306,32 @@ function ContactPage() {
                 )}
               </div>
 
+              {/* Honeypot: hidden from people, bots fill it in */}
+              <input
+                type="text"
+                name="website"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                value={honeypot}
+                onChange={(e) => setHoneypot(e.target.value)}
+                className="hidden"
+              />
+
+              <Turnstile onToken={setTurnstileToken} resetKey={turnstileReset} />
+
+              {sendError && (
+                <p role="alert" className="mt-4 text-sm text-red-600">
+                  {sendError}
+                </p>
+              )}
+
               <button
                 type="submit"
-                className="mt-6 rounded-full bg-olive text-cream px-8 py-3.5 text-xs font-semibold uppercase tracking-[0.18em] hover:bg-olive/90 transition-colors"
+                disabled={sending}
+                className="mt-6 rounded-full bg-olive text-cream px-8 py-3.5 text-xs font-semibold uppercase tracking-[0.18em] hover:bg-olive/90 transition-colors disabled:opacity-60 disabled:cursor-wait"
               >
-                Send Message
+                {sending ? "Sending…" : "Send Message"}
               </button>
             </form>
 

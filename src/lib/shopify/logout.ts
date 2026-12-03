@@ -1,46 +1,31 @@
 import SHOPIFY_CONFIG from "./config";
+import { getAuthDiscovery } from "./discovery";
+import { clearSession, getIdToken } from "./session";
 
-export function logout() {
-    const idToken =
-        sessionStorage.getItem(
-            "shopify_id_token"
-        );
+/**
+ * Signs the customer out of this site AND ends their Shopify session.
+ * Clears every stored token first, so even if the redirect fails nothing is left behind.
+ */
+export async function logout() {
+  const idToken = getIdToken();
 
-    sessionStorage.removeItem(
-        "shopify_access_token"
-    );
+  clearSession();
 
-    sessionStorage.removeItem(
-        "shopify_id_token"
-    );
+  let endSessionUrl = SHOPIFY_CONFIG.logoutUrl;
+  try {
+    endSessionUrl = (await getAuthDiscovery()).end_session_endpoint || endSessionUrl;
+  } catch {
+    /* fall back to the configured URL */
+  }
 
-    sessionStorage.removeItem(
-        "shopify_token_expires_at"
-    );
+  if (!endSessionUrl || !idToken) {
+    window.location.assign("/");
+    return;
+  }
 
-    sessionStorage.removeItem(
-        "shopify_state"
-    );
+  const url = new URL(endSessionUrl);
+  url.searchParams.set("id_token_hint", idToken);
+  url.searchParams.set("post_logout_redirect_uri", window.location.origin);
 
-    sessionStorage.removeItem(
-        "shopify_code_verifier"
-    );
-
-    const params =
-        new URLSearchParams();
-
-    if (idToken) {
-        params.set(
-            "id_token_hint",
-            idToken
-        );
-    }
-
-    params.set(
-        "post_logout_redirect_uri",
-        window.location.origin
-    );
-
-    window.location.href =
-        `${SHOPIFY_CONFIG.logoutUrl}?${params.toString()}`;
+  window.location.assign(url.toString());
 }

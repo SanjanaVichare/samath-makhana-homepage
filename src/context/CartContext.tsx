@@ -21,6 +21,7 @@ type CartCtx = {
 
 const Ctx = createContext<CartCtx | null>(null);
 const KEY = "PRAM_cart_v1";
+const MAX_QTY = 50;
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
@@ -28,7 +29,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const raw = typeof window !== "undefined" ? localStorage.getItem(KEY) : null;
-      if (raw) setItems(JSON.parse(raw));
+      if (raw) {
+        const parsed: unknown = JSON.parse(raw);
+        // Only keep well-formed items; ignore anything tampered with or from an old version.
+        if (Array.isArray(parsed)) {
+          setItems(
+            parsed
+              .filter(
+                (i): i is CartItem =>
+                  i != null &&
+                  typeof i === "object" &&
+                  typeof i.id === "string" &&
+                  typeof i.weight === "string" &&
+                  typeof i.name === "string" &&
+                  typeof i.image === "string" &&
+                  Number.isFinite(i.price) &&
+                  Number.isFinite(i.qty),
+              )
+              .map((i) => ({ ...i, qty: Math.min(MAX_QTY, Math.max(1, Math.floor(i.qty))) })),
+          );
+        }
+      }
     } catch {
       /* ignore */
     }
@@ -52,10 +73,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
           const idx = prev.findIndex((p) => key(p) === k);
           if (idx >= 0) {
             const copy = [...prev];
-            copy[idx] = { ...copy[idx], qty: copy[idx].qty + qty };
+            copy[idx] = { ...copy[idx], qty: Math.min(MAX_QTY, copy[idx].qty + qty) };
             return copy;
           }
-          return [...prev, { ...item, qty }];
+          return [...prev, { ...item, qty: Math.min(MAX_QTY, Math.max(1, qty)) }];
         });
       },
       remove: (id, weight) =>
@@ -63,7 +84,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setQty: (id, weight, qty) =>
         setItems((prev) =>
           prev
-            .map((p) => (p.id === id && p.weight === weight ? { ...p, qty: Math.max(1, qty) } : p))
+            .map((p) => (p.id === id && p.weight === weight ? { ...p, qty: Math.min(MAX_QTY, Math.max(1, qty)) } : p))
             .filter((p) => p.qty > 0),
         ),
       clear: () => setItems([]),
