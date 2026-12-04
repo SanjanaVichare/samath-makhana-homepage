@@ -3,7 +3,7 @@ import SHOPIFY_CONFIG, { isStorefrontConfigured } from "./config";
 export class ShopifyError extends Error {}
 
 export function storefrontEndpoint() {
-  return `https://${SHOPIFY_CONFIG.storeDomain}/api/${SHOPIFY_CONFIG.storefrontApiVersion}/graphql.json`;
+  return `https://${SHOPIFY_CONFIG.storeDomain}/api/${SHOPIFY_CONFIG.apiVersion}/graphql.json`;
 }
 
 export async function shopifyFetch<T = any>(

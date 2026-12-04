@@ -1,20 +1,13 @@
 import SHOPIFY_CONFIG from "./config";
 import { getAuthDiscovery } from "./discovery";
 
-export const AUTH_EVENT =
-  "samarth:auth-changed";
+export const AUTH_EVENT = "samarth:auth-changed";
 
-const ACCESS_TOKEN =
-  "shopify_access_token";
-
-const ID_TOKEN =
-  "shopify_id_token";
-
-const EXPIRES_AT =
-  "shopify_token_expires_at";
-
-const REFRESH_TOKEN =
-  "shopify_refresh_token";
+// Tokens live in localStorage so shoppers stay signed in across tabs/visits.
+const ACCESS_TOKEN = "shopify_access_token";
+const ID_TOKEN = "shopify_id_token";
+const EXPIRES_AT = "shopify_token_expires_at";
+const REFRESH_TOKEN = "shopify_refresh_token";
 
 export type TokenPayload = {
   access_token: string;
@@ -23,242 +16,104 @@ export type TokenPayload = {
   expires_in?: number;
 };
 
-export function saveSession(
-  token: TokenPayload,
-) {
-  sessionStorage.setItem(
-    ACCESS_TOKEN,
-    token.access_token,
-  );
+const isBrowser = () => typeof window !== "undefined";
 
-  if (token.id_token) {
-    sessionStorage.setItem(
-      ID_TOKEN,
-      token.id_token,
-    );
+function read(key: string) {
+  if (!isBrowser()) return null;
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
   }
+}
 
-  if (token.refresh_token) {
-    sessionStorage.setItem(
-      REFRESH_TOKEN,
-      token.refresh_token,
-    );
+function write(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* storage unavailable */
   }
+}
 
-  if (token.expires_in) {
-    sessionStorage.setItem(
-      EXPIRES_AT,
-      String(
-        Date.now() +
-        token.expires_in * 1000,
-      ),
-    );
-  }
-
+export function saveSession(token: TokenPayload) {
+  write(ACCESS_TOKEN, token.access_token);
+  if (token.id_token) write(ID_TOKEN, token.id_token);
+  if (token.refresh_token) write(REFRESH_TOKEN, token.refresh_token);
+  if (token.expires_in) write(EXPIRES_AT, String(Date.now() + token.expires_in * 1000));
   emitAuthChange();
 }
 
-export function getStoredRefreshToken() {
-  if (
-    typeof window === "undefined"
-  ) {
-    return null;
-  }
+export const getAccessToken = () => read(ACCESS_TOKEN);
+export const getIdToken = () => read(ID_TOKEN);
+const getRefreshToken = () => read(REFRESH_TOKEN);
 
-  return sessionStorage.getItem(
-    REFRESH_TOKEN,
-  );
+export function hasSession() {
+  return Boolean(getAccessToken() || getRefreshToken());
 }
 
-export function getAccessToken() {
-  if (
-    typeof window === "undefined"
-  ) {
-    return null;
-  }
-
-  const token =
-    sessionStorage.getItem(
-      ACCESS_TOKEN,
-    );
-
-  if (!token) {
-    return null;
-  }
-
-  return token;
+function isTokenExpired(bufferSeconds = 60) {
+  const expiresAt = Number(read(EXPIRES_AT));
+  if (!expiresAt) return false;
+  return expiresAt <= Date.now() + bufferSeconds * 1000;
 }
 
-export function getTokenExpiresAt() {
-  if (
-    typeof window === "undefined"
-  ) {
-    return null;
-  }
+let refreshing: Promise<string | null> | null = null;
 
-  const value =
-    sessionStorage.getItem(
-      EXPIRES_AT,
-    );
-
-  if (!value) {
-    return null;
-  }
-
-  return Number(value);
-}
-
-export function isTokenExpired(
-  bufferSeconds = 30,
-) {
-  const expiresAt =
-    getTokenExpiresAt();
-
-  if (!expiresAt) {
-    return false;
-  }
-
-  return (
-    expiresAt <=
-    Date.now() +
-    bufferSeconds * 1000
-  );
-}
-
-export async function refreshAccessToken() {
-  const refreshToken =
-    getStoredRefreshToken();
-
-  if (!refreshToken) {
-    return null;
-  }
-
-  if (!SHOPIFY_CONFIG.customerClientId) {
-    throw new Error(
-      "Shopify Customer Account Client ID is missing.",
-    );
-  }
-
-  const discovery =
-    await getAuthDiscovery();
-
-  const tokenUrl =
-    discovery.token_endpoint ||
-    SHOPIFY_CONFIG.tokenUrl;
-
-  if (!tokenUrl) {
-    throw new Error(
-      "Shopify token endpoint is missing.",
-    );
-  }
-
-  const body =
-    new URLSearchParams();
-
-  body.set(
-    "grant_type",
-    "refresh_token",
-  );
-
-  body.set(
-    "client_id",
-    SHOPIFY_CONFIG.customerClientId,
-  );
-
-  body.set(
-    "refresh_token",
-    refreshToken,
-  );
-
-  const response =
-    await fetch(tokenUrl, {
-      method: "POST",
-
-      headers: {
-        "Content-Type":
-          "application/x-www-form-urlencoded",
-      },
-
-      body: body.toString(),
-    });
-
-  const data =
-    await response
-      .json()
-      .catch(() => null);
-
-  if (!response.ok) {
+async function refreshAccessToken(): Promise<string | null> {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken || !SHOPIFY_CONFIG.customerClientId) {
     clearSession();
-
-    throw new Error(
-      data?.error_description ||
-      data?.error ||
-      "Unable to refresh Shopify session.",
-    );
+    return null;
   }
 
-  if (!data?.access_token) {
-    clearSession();
+  const discovery = await getAuthDiscovery();
+  const res = await fetch(discovery.token_endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      client_id: SHOPIFY_CONFIG.customerClientId,
+      refresh_token: refreshToken,
+    }).toString(),
+  });
 
-    throw new Error(
-      "Shopify did not return a refreshed access token.",
-    );
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data?.access_token) {
+    clearSession();
+    return null;
   }
 
   saveSession(data);
-
   return data.access_token as string;
 }
 
+/** Returns a usable access token, refreshing it if it has expired. */
 export async function getValidAccessToken() {
-  const token =
-    getAccessToken();
-
-  if (!token) {
+  const token = getAccessToken();
+  if (token && !isTokenExpired()) return token;
+  if (!getRefreshToken()) {
+    if (token) clearSession(); // expired and can't be refreshed
     return null;
   }
 
-  if (!isTokenExpired()) {
-    return token;
-  }
-
-  return refreshAccessToken();
-}
-
-export function getIdToken() {
-  if (
-    typeof window === "undefined"
-  ) {
-    return null;
-  }
-
-  return sessionStorage.getItem(
-    ID_TOKEN,
-  );
+  refreshing ??= refreshAccessToken().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
 }
 
 export function clearSession() {
-  [
-    ACCESS_TOKEN,
-    ID_TOKEN,
-    EXPIRES_AT,
-    REFRESH_TOKEN,
-    "shopify_state",
-    "shopify_code_verifier",
-    "shopify_return_to",
-  ].forEach((key) =>
-    sessionStorage.removeItem(key),
-  );
-
+  if (!isBrowser()) return;
+  [ACCESS_TOKEN, ID_TOKEN, EXPIRES_AT, REFRESH_TOKEN].forEach((k) => {
+    try {
+      localStorage.removeItem(k);
+    } catch {
+      /* ignore */
+    }
+  });
   emitAuthChange();
 }
 
 export function emitAuthChange() {
-  if (
-    typeof window !== "undefined"
-  ) {
-    window.dispatchEvent(
-      new Event(AUTH_EVENT),
-    );
-  }
+  if (isBrowser()) window.dispatchEvent(new Event(AUTH_EVENT));
 }

@@ -1,18 +1,29 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { login } from "@/lib/shopify/auth";
 
 export const Route = createFileRoute("/login")({
+  validateSearch: (search: { redirect?: unknown }): { redirect?: string } => ({
+    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+  }),
   component: LoginPage,
 });
 
 function LoginPage() {
+  const { redirect } = Route.useSearch();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   const handleLogin = async () => {
+    setBusy(true);
+    setError(null);
     try {
-      await login();
+      await login(redirect);
     } catch (error) {
+      setBusy(false);
       console.error("Login error:", error);
 
-      alert("Unable to start login.");
+      setError("Unable to start login. Please try again in a moment.");
     }
   };
 
@@ -31,10 +42,13 @@ function LoginPage() {
         <button
           type="button"
           onClick={handleLogin}
-          className="w-full bg-black text-white rounded-lg p-3 hover:bg-neutral-800 transition"
+          disabled={busy}
+          className="w-full bg-black text-white rounded-lg p-3 hover:bg-neutral-800 transition disabled:opacity-60"
         >
           Continue to Login
         </button>
+
+        {error && <p className="mt-3 text-center text-sm text-red-600">{error}</p>}
 
         <div className="relative my-6">
           <div className="absolute inset-0 flex items-center">
@@ -50,12 +64,13 @@ function LoginPage() {
 
         <p className="text-center text-sm text-gray-600">
           Don't have an account?{" "}
-          <a
-            href="/signup"
+          <Link
+            to="/signup"
+            search={{ redirect }}
             className="font-semibold text-black underline"
           >
             Create Account
-          </a>
+          </Link>
         </p>
 
       </div>

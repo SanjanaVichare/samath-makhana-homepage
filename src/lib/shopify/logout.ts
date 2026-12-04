@@ -1,46 +1,23 @@
-import SHOPIFY_CONFIG from "./config";
+import { getAuthDiscovery } from "./discovery";
+import { clearSession, getIdToken } from "./session";
 
-export function logout() {
-    const idToken =
-        sessionStorage.getItem(
-            "shopify_id_token"
-        );
+/** Clears the local session and ends the Shopify customer session too. */
+export async function logout() {
+  const idToken = getIdToken();
+  clearSession();
 
-    sessionStorage.removeItem(
-        "shopify_access_token"
-    );
-
-    sessionStorage.removeItem(
-        "shopify_id_token"
-    );
-
-    sessionStorage.removeItem(
-        "shopify_token_expires_at"
-    );
-
-    sessionStorage.removeItem(
-        "shopify_state"
-    );
-
-    sessionStorage.removeItem(
-        "shopify_code_verifier"
-    );
-
-    const params =
-        new URLSearchParams();
-
-    if (idToken) {
-        params.set(
-            "id_token_hint",
-            idToken
-        );
+  try {
+    const discovery = await getAuthDiscovery();
+    if (discovery.end_session_endpoint && idToken) {
+      const url = new URL(discovery.end_session_endpoint);
+      url.searchParams.set("id_token_hint", idToken);
+      url.searchParams.set("post_logout_redirect_uri", window.location.origin);
+      window.location.href = url.toString();
+      return;
     }
+  } catch {
+    /* fall through to a local-only logout */
+  }
 
-    params.set(
-        "post_logout_redirect_uri",
-        window.location.origin
-    );
-
-    window.location.href =
-        `${SHOPIFY_CONFIG.logoutUrl}?${params.toString()}`;
+  window.location.href = "/";
 }

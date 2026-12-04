@@ -1,18 +1,29 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { signup } from "@/lib/shopify/auth";
 
 export const Route = createFileRoute("/signup")({
+  validateSearch: (search: { redirect?: unknown }): { redirect?: string } => ({
+    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+  }),
   component: SignupPage,
 });
 
 function SignupPage() {
+  const { redirect } = Route.useSearch();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   const handleSignup = async () => {
+    setBusy(true);
+    setError(null);
     try {
-      await signup();
+      await signup(redirect);
     } catch (error) {
+      setBusy(false);
       console.error("Signup error:", error);
 
-      alert("Unable to start signup.");
+      setError("Unable to start signup. Please try again in a moment.");
     }
   };
 
@@ -31,10 +42,13 @@ function SignupPage() {
         <button
           type="button"
           onClick={handleSignup}
-          className="w-full bg-black text-white rounded-lg p-3 hover:bg-neutral-800 transition"
+          disabled={busy}
+          className="w-full bg-black text-white rounded-lg p-3 hover:bg-neutral-800 transition disabled:opacity-60"
         >
           Create Account
         </button>
+
+        {error && <p className="mt-3 text-center text-sm text-red-600">{error}</p>}
 
         <div className="relative my-6">
           <div className="absolute inset-0 flex items-center">
@@ -50,12 +64,13 @@ function SignupPage() {
 
         <p className="text-center text-sm text-gray-600">
           Already have an account?{" "}
-          <a
-            href="/login"
+          <Link
+            to="/login"
+            search={{ redirect }}
             className="font-semibold text-black underline"
           >
             Login
-          </a>
+          </Link>
         </p>
 
       </div>

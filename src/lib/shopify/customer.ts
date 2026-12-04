@@ -1,5 +1,4 @@
-import SHOPIFY_CONFIG from "./config";
-import { getAccessToken } from "./session";
+import { clearSession, getValidAccessToken } from "./session";
 import type { ShopifyCustomer, ShopifyCustomerAddress, ShopifyOrder } from "./types";
 
 export class NotAuthenticatedError extends Error {}
@@ -8,36 +7,28 @@ export async function shopifyCustomerQuery<T = any>(
   query: string,
   variables: Record<string, unknown> = {},
 ): Promise<T> {
-  const accessToken = getAccessToken();
+  const accessToken = await getValidAccessToken();
+  if (!accessToken) throw new NotAuthenticatedError("Customer is not logged in");
 
-  if (!accessToken) {
-    throw new NotAuthenticatedError("Customer is not logged in");
-  }
-
-  const response = await fetch(
-    `https://${SHOPIFY_CONFIG.storeDomain}/customer/api/${SHOPIFY_CONFIG.storefrontApiVersion}/graphql`,
-    {
-      method: "POST",
-
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${accessToken}`,
-      },
-
-      body: JSON.stringify({ query, variables }),
+  // Sent through our own server (src/routes/api.customer.ts) to avoid browser CORS limits.
+  const response = await fetch("/api/customer", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: accessToken,
     },
-  );
+    body: JSON.stringify({ query, variables }),
+  });
 
   const data = await response.json().catch(() => null);
 
   if (response.status === 401) {
+    clearSession();
     throw new NotAuthenticatedError("Customer session expired");
   }
-
   if (!response.ok) {
-    throw new Error(data?.errors?.[0]?.message || "Shopify Customer API request failed");
+    throw new Error(data?.errors?.[0]?.message || `Shopify Customer API request failed (${response.status})`);
   }
-
   if (data?.errors?.length) {
     throw new Error(data.errors[0]?.message || "Shopify GraphQL request failed");
   }
@@ -82,7 +73,6 @@ const ORDERS_QUERY = `
           name
           processedAt
           financialStatus
-          fulfillments(first: 1) { nodes { status } }
           statusPageUrl
           totalPrice { amount currencyCode }
         }
@@ -99,7 +89,7 @@ export async function getOrders(first = 20): Promise<ShopifyOrder[]> {
     name: o.name,
     processedAt: o.processedAt,
     financialStatus: o.financialStatus ?? null,
-    fulfillmentStatus: o.fulfillments?.nodes?.[0]?.status ?? null,
+    fulfillmentStatus: null,
     total: formatMoney(o.totalPrice),
     statusPageUrl: o.statusPageUrl ?? null,
   }));
