@@ -62,7 +62,7 @@ function validate(f: FormState): Errors {
     if (f.dob) {
         const age = ageFromDob(f.dob);
         if (f.dob > todayIso()) e.dob = "Date of birth can't be in the future.";
-        else if (age !== null && age < 13) e.dob = "You need to be at least 13 to have an account.";
+        else if (age !== null && age < 18) e.dob = "You need to be at least 18 to have an account.";
         else if (age !== null && age > 120) e.dob = "Please check the year.";
     }
     const wa = f.whatsapp.replace(/\D/g, "").replace(/^(91|0)/, "");

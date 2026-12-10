@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { BUSINESS } from "@/config/business";
+
 const TRUST = [
   { Icon: BadgeCheck, label: "FSSAI Certified" },
   { Icon: ShieldCheck, label: "ISO 22000" },
@@ -241,8 +243,7 @@ export default function Footer() {
           </h3>
 
           <p className="mt-4 text-[#F7F4D5] text-sm leading-relaxed">
-            5/246, Kohinoor Compound, Jyotiba Phule Road, Opp. Swastik Jewellers,
-            Naigaon, Dadar(E), Mumbai - 400014.
+            {BUSINESS.address}
           </p>
 
           <div className="mt-6 flex gap-3">
@@ -370,52 +371,38 @@ export default function Footer() {
 
             <li>
               <a
-                href="mailto:hello@PRAMmakhana.in"
+                href={`mailto:${BUSINESS.email}`}
                 className="hover:text-[#F7F4D5] transition-colors"
               >
-                hello@pramfoods.in
-              </a>
-            </li>
-
-            <li>
-              +91 79000 91250
-            </li>
-
-            <li>
-              <Link
-                to="/contact"
-                className="hover:text-[#F7F4D5] transition-colors"
-              >
-                Shipping & Returns
-              </Link>
-            </li>
-
-            <li>
-              <Link
-                to="/contact"
-                className="hover:text-[#F7F4D5] transition-colors"
-              >
-                FAQs
-              </Link>
-            </li>
-
-            <li>
-              <a
-                href="#"
-                className="hover:text-[#F7F4D5] transition-colors"
-              >
-                Privacy Policy
+                {BUSINESS.email}
               </a>
             </li>
 
             <li>
               <a
-                href="#"
+                href={`tel:${BUSINESS.phone.replace(/\s/g, "")}`}
                 className="hover:text-[#F7F4D5] transition-colors"
               >
-                Terms & Conditions
+                {BUSINESS.phone}
               </a>
             </li>
+
+            {([
+              { to: "/account", label: "My Account" },
+              { to: "/shipping-policy", label: "Shipping Policy" },
+              { to: "/refund-policy", label: "Returns & Refunds" },
+              { to: "/contact", label: "FAQs" },
+              { to: "/grievance", label: "Grievance Redressal" },
+            ] as const).map((l) => (
+              <li key={l.to + l.label}>
+                <Link
+                  to={l.to}
+                  className="hover:text-[#F7F4D5] hover:underline transition-colors"
+                >
+                  {l.label}
+                </Link>
+              </li>
+            ))}
 
           </ul>
         </div>
@@ -533,35 +520,15 @@ export default function Footer() {
               BUSINESS DETAILS
           ================================================= */}
           <div className="mt-7 space-y-2 text-[11px] text-[#F7F4D5] leading-relaxed">
-
-            <p>
-              <span
-                className="
-                  uppercase
-                  tracking-[0.18em]
-                  text-[#F7F4D5]
-                  font-semibold
-                "
-              >
-                FSSAI:
-              </span>{" "}
-              12345678901234
-            </p>
-
-            <p>
-              <span
-                className="
-                  uppercase
-                  tracking-[0.18em]
-                  text-[#F7F4D5]
-                  font-semibold
-                "
-              >
-                GSTIN:
-              </span>{" "}
-              27DNLPR6551N1Z2
-            </p>
-
+            {[
+              ["FSSAI", BUSINESS.fssai],
+              ["GSTIN", BUSINESS.gstin],
+              ["Grievance Officer", `${BUSINESS.grievanceOfficer.name} · ${BUSINESS.grievanceOfficer.email}`],
+            ].map(([k, v]) => (
+              <p key={k}>
+                <span className="uppercase tracking-[0.18em] text-[#F7F4D5] font-semibold">{k}:</span> {v}
+              </p>
+            ))}
           </div>
 
         </div>
@@ -586,13 +553,24 @@ export default function Footer() {
         "
       >
 
-        <p className="ml-15 text-xs text-[#F7F4D5]">
-          © {new Date().getFullYear()} PRAM Foods. All rights reserved.
+        <p className="text-xs text-[#F7F4D5]">
+          © PRAM Makhana. All rights reserved.
         </p>
 
-        <p className="mr-15 text-xs text-[#F7F4D5]">
-          Made in India · Crafted with care 🌿
-        </p>
+        <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-[#F7F4D5]">
+          {([
+            { to: "/terms", label: "Terms & Conditions" },
+            { to: "/privacy-policy", label: "Privacy Policy" },
+            { to: "/shipping-policy", label: "Shipping" },
+            { to: "/refund-policy", label: "Refunds & Cancellation" },
+            { to: "/grievance", label: "Grievance" },
+            { to: "/legal", label: "Legal Info" },
+          ] as const).map((l) => (
+            <Link key={l.to} to={l.to} className="hover:underline">
+              {l.label}
+            </Link>
+          ))}
+        </nav>
 
       </div>
 
