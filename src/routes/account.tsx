@@ -110,8 +110,8 @@ function AccountPage() {
                         onClick={() => goTo(id)}
                         aria-current={active ? "page" : undefined}
                         className={`w-full flex items-center gap-3 px-4 py-2.5 lg:py-3 rounded-full lg:rounded-2xl text-sm font-semibold transition-colors ${active
-                          ? "bg-olive text-cream"
-                          : "bg-white lg:bg-transparent border border-wheat lg:border-0 text-ink/70 hover:text-olive hover:bg-cream/60"
+                            ? "bg-olive text-cream"
+                            : "bg-white lg:bg-transparent border border-wheat lg:border-0 text-ink/70 hover:text-olive hover:bg-cream/60"
                           }`}
                       >
                         <Icon size={16} />
@@ -184,9 +184,10 @@ function Overview({
     !profile.lastName && "last name",
     !profile.dob && "date of birth",
     !profile.gender && "gender",
+    !profile.whatsapp && "WhatsApp number",
     profile.addresses.length === 0 && "a delivery address",
   ].filter(Boolean) as string[];
-  const completeness = Math.round(((6 - missing.length) / 6) * 100);
+  const completeness = Math.round(((7 - missing.length) / 7) * 100);
 
   return (
     <div className="space-y-6">

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { MapPin, Plus, Star } from "lucide-react";
 
@@ -13,6 +13,7 @@ import {
     type Profile,
 } from "@/lib/shopify/account";
 import { INDIA_STATES, stateName } from "@/lib/shopify/indiaStates";
+import { isValidPinFormat, lookupPincode, type PincodeResult } from "@/lib/pincode";
 import { Card, Field, Notice, Pill, btnOutline, btnPrimary, btnText, inputCls } from "./ui";
 
 type Mode = { kind: "list" } | { kind: "new" } | { kind: "edit"; address: Address };
@@ -182,13 +183,19 @@ export default function AddressBook({ profile }: { profile: Profile }) {
 type FormState = Omit<AddressInput, "territoryCode"> & { makeDefault: boolean };
 type Errors = Partial<Record<keyof FormState, string>>;
 
-function validate(f: FormState): Errors {
+type PinState = { status: "idle" } | { status: "loading" } | PincodeResult;
+
+function validate(f: FormState, pin: PinState): Errors {
     const e: Errors = {};
     if (!f.firstName.trim()) e.firstName = "Required";
     if (!f.address1.trim()) e.address1 = "Please enter your house / flat and street.";
     if (!f.city.trim()) e.city = "Required";
     if (!f.zoneCode) e.zoneCode = "Please choose a state.";
-    if (!/^[1-9]\d{5}$/.test(f.zip.trim())) e.zip = "Enter a valid 6-digit PIN code.";
+    if (!isValidPinFormat(f.zip.trim())) e.zip = "Enter a valid 6-digit PIN code.";
+    else if (pin.status === "invalid") e.zip = "This PIN code doesn't exist. Please check it.";
+    else if (pin.status === "ok" && pin.stateCode && f.zoneCode && f.zoneCode !== pin.stateCode) {
+        e.zoneCode = `PIN ${f.zip} is in ${pin.stateName}. Please check the PIN or state.`;
+    }
     const phone = (f.phoneNumber ?? "").replace(/\D/g, "").replace(/^(91|0)/, "");
     if (!phone) e.phoneNumber = "We need a phone number for delivery.";
     else if (!/^[6-9]\d{9}$/.test(phone)) e.phoneNumber = "Enter a valid 10-digit mobile number.";
@@ -221,6 +228,37 @@ function AddressForm({
         makeDefault: isDefault,
     });
     const [errors, setErrors] = useState<Errors>({});
+    const [pin, setPin] = useState<PinState>({ status: "idle" });
+    // When editing, don't overwrite the saved city/state just for opening the form.
+    const untouchedZip = useRef<string | null>(address?.zip ?? null);
+
+    useEffect(() => {
+        const zip = form.zip.trim();
+        if (!isValidPinFormat(zip)) {
+            setPin({ status: "idle" });
+            return;
+        }
+        let cancelled = false;
+        setPin({ status: "loading" });
+        lookupPincode(zip).then((r) => {
+            if (cancelled) return;
+            setPin(r);
+            if (r.status === "ok" && zip !== untouchedZip.current) {
+                setForm((f) => ({
+                    ...f,
+                    city: r.city || f.city,
+                    zoneCode: r.stateCode ?? f.zoneCode,
+                }));
+                setErrors((e) => ({ ...e, city: undefined, zoneCode: undefined, zip: undefined }));
+            }
+            if (r.status === "invalid") {
+                setErrors((e) => ({ ...e, zip: "This PIN code doesn't exist. Please check it." }));
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [form.zip]);
 
     const save = useMutation({
         mutationFn: async (f: FormState) => {
@@ -243,7 +281,7 @@ function AddressForm({
 
     const onSubmit = (e: FormEvent) => {
         e.preventDefault();
-        const errs = validate(form);
+        const errs = validate(form, pin);
         setErrors(errs);
         if (Object.values(errs).some(Boolean)) return;
         save.mutate(form);
@@ -277,18 +315,27 @@ function AddressForm({
                             value={form.company} onChange={(e) => set("company", e.target.value)} />
                     </Field>
 
-                    <Field label="Flat, house no., building *" htmlFor="a-1" error={errors.address1} className="sm:col-span-2">
-                        <input id="a-1" className={inputCls} autoComplete="address-line1"
-                            value={form.address1} onChange={(e) => set("address1", e.target.value)} />
-                    </Field>
-                    <Field label="Area, street, landmark" htmlFor="a-2" className="sm:col-span-2">
-                        <input id="a-2" className={inputCls} autoComplete="address-line2"
-                            value={form.address2} onChange={(e) => set("address2", e.target.value)} />
-                    </Field>
-
-                    <Field label="PIN code *" htmlFor="a-zip" error={errors.zip}>
+                    <Field
+                        label="PIN code *"
+                        htmlFor="a-zip"
+                        error={errors.zip}
+                        hint={
+                            pin.status === "loading"
+                                ? "Checking PIN code…"
+                                : pin.status === "ok"
+                                    ? `📍 ${pin.city}, ${pin.stateName}`
+                                    : pin.status === "unavailable"
+                                        ? "Couldn't check this PIN right now. Please fill in city and state."
+                                        : "City and state fill in automatically."
+                        }
+                    >
                         <input id="a-zip" inputMode="numeric" maxLength={6} className={inputCls} autoComplete="postal-code"
-                            value={form.zip} onChange={(e) => set("zip", e.target.value.replace(/\D/g, ""))} />
+                            placeholder="e.g. 400069"
+                            value={form.zip}
+                            onChange={(e) => {
+                                untouchedZip.current = null;
+                                set("zip", e.target.value.replace(/\D/g, ""));
+                            }} />
                     </Field>
                     <Field label="City / Town *" htmlFor="a-city" error={errors.city}>
                         <input id="a-city" className={inputCls} autoComplete="address-level2"
@@ -305,6 +352,35 @@ function AddressForm({
                     </Field>
                     <Field label="Country">
                         <input className={inputCls} value="India" disabled />
+                    </Field>
+
+                    <Field label="Flat, house no., building *" htmlFor="a-1" error={errors.address1} className="sm:col-span-2">
+                        <input id="a-1" className={inputCls} autoComplete="address-line1"
+                            value={form.address1} onChange={(e) => set("address1", e.target.value)} />
+                    </Field>
+                    <Field
+                        label="Area, street, landmark"
+                        htmlFor="a-2"
+                        className="sm:col-span-2"
+                        hint={pin.status === "ok" && pin.areas.length > 1 ? "Start typing to pick your area." : undefined}
+                    >
+                        <input id="a-2" className={inputCls} autoComplete="address-line2" list="a-areas"
+                            value={form.address2} onChange={(e) => set("address2", e.target.value)} />
+                        {pin.status === "ok" && (
+                            <datalist id="a-areas">
+                                {pin.areas.map((a) => <option key={a} value={a} />)}
+                            </datalist>
+                        )}
+                        {pin.status === "ok" && !form.address2 && pin.areas.length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                                {pin.areas.slice(0, 5).map((a) => (
+                                    <button key={a} type="button" onClick={() => set("address2", a)}
+                                        className="px-3 py-1.5 rounded-full border border-wheat text-xs text-ink/70 hover:border-olive hover:text-olive">
+                                        {a}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                     </Field>
                 </div>
 
