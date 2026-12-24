@@ -6,22 +6,17 @@ export type SavedCartLine = {
     quantity: number;
 };
 
-export type SavedCustomerCart = {
-    lines: SavedCartLine[];
-    digest: string | null;
-};
-
 type Metafield = {
     value: string;
     compareDigest: string;
 };
 
-type CustomerCartResponse = {
-    customer: {
-        id: string;
-        metafield: Metafield | null;
-    } | null;
-};
+export class CartConflictError extends Error {
+    constructor() {
+        super("Your cart changed on another device. Please reload the page.");
+        this.name = "CartConflictError";
+    }
+}
 
 const READ_CART = `
   query ReadSavedCart {
@@ -36,7 +31,7 @@ const READ_CART = `
 `;
 
 const SAVE_CART = `
-  mutation SaveCart($fields: [MetafieldsSetInput!]!) {
+  mutation SaveCustomerCart($fields: [MetafieldsSetInput!]!) {
     metafieldsSet(metafields: $fields) {
       metafields {
         value
@@ -51,16 +46,16 @@ const SAVE_CART = `
   }
 `;
 
-export async function readCustomerCart(): Promise<{
-    customerId: string;
-    cart: SavedCustomerCart;
-}> {
-    const data = await shopifyCustomerQuery<CustomerCartResponse>(
-        READ_CART
-    );
+export async function readCustomerCart() {
+    const data = await shopifyCustomerQuery<{
+        customer: {
+            id: string;
+            metafield: Metafield | null;
+        } | null;
+    }>(READ_CART);
 
     if (!data.customer) {
-        throw new Error("Please sign in to load your saved cart.");
+        throw new Error("Please sign in to load your cart.");
     }
 
     const field = data.customer.metafield;
@@ -68,39 +63,38 @@ export async function readCustomerCart(): Promise<{
     if (!field) {
         return {
             customerId: data.customer.id,
-            cart: { lines: [], digest: null },
+            lines: [] as SavedCartLine[],
+            digest: null as string | null,
         };
     }
 
     const parsed = JSON.parse(field.value);
 
     if (
-        !Array.isArray(parsed.lines) ||
+        !Array.isArray(parsed?.lines) ||
         !parsed.lines.every(
             (line: SavedCartLine) =>
+                line &&
                 typeof line.merchandiseId === "string" &&
+                /^gid:\/\/shopify\/ProductVariant\/\d+$/.test(line.merchandiseId) &&
                 Number.isInteger(line.quantity) &&
-                line.quantity > 0
+                line.quantity > 0,
         )
     ) {
-        throw new Error("Your saved cart could not be read.");
+        throw new Error("The saved cart could not be read.");
     }
 
     return {
         customerId: data.customer.id,
-        cart: {
-            lines: parsed.lines,
-            digest: field.compareDigest,
-        },
+        lines: parsed.lines as SavedCartLine[],
+        digest: field.compareDigest as string | null,
     };
 }
-
-export class CartConflictError extends Error { }
 
 export async function saveCustomerCart(
     customerId: string,
     cart: Cart | null,
-    digest: string | null
+    digest: string | null,
 ): Promise<string> {
     const lines: SavedCartLine[] =
         cart?.lines.map((line) => ({
@@ -131,26 +125,18 @@ export async function saveCustomerCart(
 
     const result = data.metafieldsSet;
 
-    if (
-        result.userErrors.some(
-            (error) => error.code === "STALE_OBJECT"
-        )
-    ) {
-        throw new CartConflictError(
-            "Your cart changed on another device. Please reload it."
-        );
+    if (result.userErrors.some((error) => error.code === "STALE_OBJECT")) {
+        throw new CartConflictError();
     }
 
     if (result.userErrors.length) {
-        throw new Error(
-            result.userErrors.map((error) => error.message).join(", ")
-        );
+        throw new Error(result.userErrors.map((error) => error.message).join(", "));
     }
 
     const nextDigest = result.metafields[0]?.compareDigest;
 
     if (!nextDigest) {
-        throw new Error("Shopify did not confirm the saved cart.");
+        throw new Error("Shopify could not confirm your saved cart.");
     }
 
     return nextDigest;
