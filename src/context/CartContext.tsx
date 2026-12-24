@@ -15,6 +15,13 @@ import * as cartApi from "@/lib/shopify/cart";
 import type { Cart } from "@/lib/shopify/cart";
 import { isStorefrontConfigured } from "@/lib/shopify/config";
 import { findVariant, getCatalog, normalizeWeight } from "@/lib/shopify/products";
+import { useAuth } from "@/context/AuthContext";
+
+import {
+  readCustomerCart,
+  saveCustomerCart,
+  CartConflictError,
+} from "@/lib/shopify/customerCart";
 
 export type CartItem = {
   /** product handle (same as `id` in src/data/products.ts) */
@@ -51,6 +58,7 @@ const Ctx = createContext<CartCtx | null>(null);
 const CART_ID_KEY = "PRAM_shopify_cart_id";
 const LEGACY_KEY = "PRAM_cart_v1";
 
+
 function readCartId() {
   try {
     return localStorage.getItem(CART_ID_KEY);
@@ -79,12 +87,36 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const cartRef = useRef<Cart | null>(null);
   // serialise cart mutations so quick clicks don't race each other
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const { status, customer } = useAuth();
 
+  const customerIdRef = useRef<string | null>(null);
+  const cartDigestRef = useRef<string | null>(null);
   const commit = useCallback((next: Cart | null) => {
     cartRef.current = next;
     setCart(next);
     writeCartId(next?.id ?? null);
   }, []);
+
+
+  async function restoreAccountCart() {
+    const saved = await readCustomerCart();
+
+    customerIdRef.current = saved.customerId;
+    cartDigestRef.current = saved.cart.digest;
+
+    if (saved.cart.lines.length === 0) {
+      cartRef.current = null;
+      setCart(null);
+      return;
+    }
+
+    const restored = await cartApi.createCart(
+      saved.cart.lines
+    );
+
+    cartRef.current = restored;
+    setCart(restored);
+  }
 
   // Load the saved cart on first visit. A cart that was checked out (order placed)
   // or expired comes back as null, so the shopper simply starts a fresh one.
@@ -226,6 +258,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [cart, busy, loading, add, remove, setQty, clear]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  async function syncAccountCart(next: Cart | null) {
+    if (!customerIdRef.current) return;
+
+    const digest = await saveCustomerCart(
+      customerIdRef.current,
+      next,
+      cartDigestRef.current
+    );
+
+    cartDigestRef.current = digest;
+  }
 }
 
 export function useCart() {
@@ -233,3 +276,4 @@ export function useCart() {
   if (!ctx) throw new Error("useCart must be used inside CartProvider");
   return ctx;
 }
+
