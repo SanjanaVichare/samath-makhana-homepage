@@ -571,7 +571,16 @@ export default function Footer() {
             </Link>
           ))}
         </nav>
-
+        <button
+          type="button"
+          onClick={() =>
+            window.dispatchEvent(new Event("pram:cookie-settings"))
+          }
+          className="text-xs text-wheat hover:text-cream underline
+    underline-offset-4 transition-colors"
+        >
+          Cookie Settings
+        </button>
       </div>
 
     </footer>

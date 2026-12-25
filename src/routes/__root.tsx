@@ -14,9 +14,10 @@ import { CartProvider } from "../context/CartContext";
 import { AuthProvider } from "../context/AuthContext";
 import { Toaster } from "sonner";
 import Chatbot from "@/components/Chatbot";
-
+import MakhanaCursor from "@/components/MakhanaCursor";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import CookieConsent from "@/components/layout/CookieConsent";
 
 function NotFoundComponent() {
   return (
@@ -142,6 +143,7 @@ function RootShell({ children }: { children: ReactNode }) {
 }*/}
 
 function RouteTransitions() {
+
   return <Outlet />;
 }
 function RootComponent() {
@@ -151,8 +153,11 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <CartProvider>
+          <MakhanaCursor />
           <RouteTransitions />
           <Chatbot />
+          <CookieConsent />
+
           <Toaster position="top-center" richColors />
         </CartProvider>
       </AuthProvider>

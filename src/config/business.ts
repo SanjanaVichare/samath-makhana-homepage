@@ -9,13 +9,13 @@ export const BUSINESS = {
     /** Brand customers see */
     brand: "PRAM Makhana",
     /** Exact legal name as on your GST certificate, e.g. "PRAM Foods Private Limited" or "Sanjana Vichare (Proprietor), trading as PRAM Foods" */
-    legalName: "[LEGAL NAME OF YOUR BUSINESS]",
+    legalName: "PRAM Foods",
     /** Principal / registered business address */
     address: "5/246, Kohinoor Compound, Jyotiba Phule Road, Opp. Swastik Jewellers, Naigaon, Dadar (E), Mumbai, Maharashtra – 400014",
-    website: "[www.yourdomain.com]",
+    website: "www.pramfoods.com",
 
     /** Customer care */
-    email: "hello@pramfoods.in",
+    email: "support@pramfoods.com",
     phone: "+91 79000 91250",
     whatsapp: "+91 79000 91250",
     supportHours: "Monday to Saturday, 10 am – 6 pm IST",
@@ -26,10 +26,10 @@ export const BUSINESS = {
 
     /** Grievance Officer (required by law; can be the owner) */
     grievanceOfficer: {
-        name: "[Full name]",
-        designation: "[e.g. Founder / Grievance Officer]",
-        email: "[grievance@yourdomain.com]",
-        phone: "[+91 XXXXX XXXXX]",
+        name: "Piyush Gupta",
+        designation: "CoFounder",
+        email: "contact@ypramfoods.com",
+        phone: "+91 79000 91250",
     },
 
     /** City whose courts handle disputes — usually where the business is registered */
@@ -58,7 +58,7 @@ export const BUSINESS = {
     },
 
     /* ---------------- Service providers (privacy policy) ---------------- */
-    paymentGateways: "[e.g. Razorpay / Shopify Payments / PhonePe]",
+    paymentGateways: "Razorpay / Shopify Payments",
     /** Remove any you don't use */
     analyticsTools: ["Google Analytics", "Meta (Facebook/Instagram) Pixel"],
 
@@ -66,7 +66,7 @@ export const BUSINESS = {
     darkPatternAuditDate: "[DATE OF SELF-AUDIT]",
 
     /** Date these policies were last changed — update whenever you edit them */
-    lastUpdated: "11 December 2026",
+    lastUpdated: "25 December 2026",
 } as const;
 
 export const money = (n: number) => `₹${n.toLocaleString("en-IN")}`;

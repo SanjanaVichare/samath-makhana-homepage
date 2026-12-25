@@ -213,10 +213,6 @@
   animation: heroText 0.8s ease-out forwards;
 }
 
-body.home-cursor,
-body.home-cursor * {
-  cursor: none !important;
-}
 
 /* Scroll cue */
 @keyframes scrollPulse {
@@ -255,4 +251,34 @@ body.home-cursor * {
 @utility blur-in {
   opacity: 0;
   animation: blurIn 0.8s ease-out forwards;
+}
+
+/* Custom Makhana Cursor
+body.home-cursor,
+body.home-cursor * {
+  cursor: none !important;
+}
+
+ 
+@media (hover: hover) and (pointer: fine) {
+
+  body.makhana-cursor-active,
+  body.makhana-cursor-active * {
+    cursor: var(--makhana-cursor, auto) !important;
+  }
+}
+*/
+
+/* =====================================
+   GLOBAL MAKHANA CURSOR
+===================================== */
+
+@media (hover: hover) and (pointer: fine) {
+
+  body.makhana-cursor-active,
+  body.makhana-cursor-active *,
+  body.makhana-cursor-active *::before,
+  body.makhana-cursor-active *::after {
+    cursor: var(--makhana-cursor, auto) !important;
+  }
 }

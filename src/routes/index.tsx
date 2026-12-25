@@ -1,5 +1,4 @@
 import StorySlideshow from "@/components/sections/StorySlideshow";
-import MakhanaCursor from "@/components/MakhanaCursor";
 import makhanaInBowl from "@/assets/makahna-bowl.png";
 import { createFileRoute, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -15,7 +14,6 @@ import {
 } from "lucide-react";
 import cookiePack from "@/assets/cookies.png";
 import cookieSplash from "@/assets/product-spiced.jpg";
-import cursorMakhana from "@/assets/makhana.png";
 import productBg from "@/assets/bg-doodle.png";
 import productBgt from "@/assets/bg-doodle-t.png";
 import cookieHamper from "@/assets/gift.png";
@@ -280,16 +278,6 @@ function Home() {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    document.body.style.cursor = `url(${cursorMakhana}) 16 16, auto`;
-    document.body.classList.add("home-cursor");
-
-    return () => {
-      document.body.style.cursor = "auto";
-      document.body.classList.remove("home-cursor");
-    };
-  }, []);
-
-  useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 80);
 
     onScroll();
@@ -304,7 +292,6 @@ function Home() {
 
   return (
     <>
-      <MakhanaCursor />
       <div className="min-h-screen bg-cream text-ink">
         <SiteNavbar transparentOnTop />
 

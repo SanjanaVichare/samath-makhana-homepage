@@ -21,7 +21,8 @@ function Terms() {
                         {b.legalName} ("<strong>{b.brand}</strong>", "we", "us", "our"), {b.address}.
                     </p>
                     <p>
-                        By using our website or placing an order, you agree to these Terms, together with our{" "}
+                        By using our website or placing an or
+                        , you agree to these Terms, together with our{" "}
                         <A href="/privacy-policy">Privacy Policy</A>, <A href="/shipping-policy">Shipping Policy</A> and{" "}
                         <A href="/refund-policy">Returns, Refunds & Cancellation Policy</A>. If you don't agree, please don't use
                         the website.
